@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cheque Manager</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1f2328;--mut:#6b7280;--bd:#e3e1da;--pri:#1d5fd1;--ok:#17803d;--warn:#b45309;--bad:#c62828;--okbg:#e3f4e9;--warnbg:#fdf0d8;--badbg:#fde4e4;--blubg:#e4edfb}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#16181c;--card:#20242a;--tx:#e8eaed;--mut:#9aa1ab;--bd:#343a42;--pri:#6ea2f5;--ok:#5fcf86;--warn:#f0b254;--bad:#f27d7d;--okbg:#17321f;--warnbg:#3a2c12;--badbg:#3d1c1c;--blubg:#1c2a44}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:14px}
+[hidden]{display:none!important}
+h1{font-size:20px;margin:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+button,input,select{font:inherit;color:var(--tx)}
+button{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 11px;cursor:pointer}
+button.p{background:var(--pri);border-color:var(--pri);color:#fff}
+button.sm{padding:4px 9px;font-size:13px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.tabs button{padding:11px;font-weight:600;font-size:15px}
+.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:10px}
+.st{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;cursor:pointer}
+.st b{display:block;font-size:19px}.st span{color:var(--mut);font-size:12px}
+.st.bad b{color:var(--bad)}.st.warn b{color:var(--warn)}
+input,select{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px;width:100%}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:4px}
+.chip{white-space:nowrap;border-radius:20px;padding:5px 12px;font-size:13px}
+.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+.c.over,.c.ret{border-left:5px solid var(--bad)}.c.today{border-left:5px solid var(--warn)}
+.r1{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.nm{font-weight:600;font-size:16px;cursor:pointer;color:var(--pri)}.amt{font-weight:700;font-size:16px;white-space:nowrap}
+.m{color:var(--mut);font-size:13px;margin-top:3px}
+.badge{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;margin-right:4px}
+.b-Pending{background:var(--blubg);color:var(--pri)}.b-Deposited{background:var(--warnbg);color:var(--warn)}
+.b-Cleared{background:var(--okbg);color:var(--ok)}.b-Returned{background:var(--badbg);color:var(--bad)}
+.d-bad{background:var(--badbg);color:var(--bad)}.d-warn{background:var(--warnbg);color:var(--warn)}.d-ok{background:var(--okbg);color:var(--ok)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.wa{background:#25d366;border-color:#25d366;color:#fff}
+dialog{border:1px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);width:min(460px,94vw);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.empty{text-align:center;color:var(--mut);padding:30px}
+.wb{background:var(--badbg);color:var(--bad);border-radius:8px;padding:6px 9px;font-size:13px;margin-top:6px}
+.al{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-weight:600}
+.note{background:var(--blubg);color:var(--pri);border-radius:8px;padding:7px 10px;font-size:13px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;border-bottom:1px solid var(--bd);text-align:left}
+</style>
+</head>
+<body>
+
+<div id="login" class="wrap" hidden style="max-width:380px;margin-top:60px">
+ <h1>🧾 Cheque Manager</h1><p class="m">Sign in</p>
+ <label>Email</label><input id="em" type="email" autocomplete="username">
+ <label>Password</label><input id="pw" type="password" autocomplete="current-password">
+ <div id="lerr" class="wb" hidden></div>
+ <button class="p" id="lbtn" style="width:100%;margin-top:12px">Sign in</button>
+</div>
+
+<div id="app" class="wrap" hidden>
+ <header>
+  <h1>🧾 Cheque Manager</h1>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+   <button class="p" id="add">+ New</button>
+   <button class="sm" id="rep">Bank report</button>
+   <button class="sm" id="csv">CSV</button>
+   <button class="sm" id="bk">Backup</button>
+   <button class="sm" id="set">⚙</button>
+   <button class="sm" id="out" hidden>Logout</button>
+  </div>
+ </header>
+ <div id="mode" class="note" hidden>⚠ Firebase not connected yet – data is saved only in this browser. Add your Firebase config in index.html.</div>
+ <div class="tabs"><button id="t_received">⬇ Received (from customers)</button><button id="t_issued">⬆ Issued (we give)</button></div>
+ <div id="alert"></div>
+ <div class="stats" id="stats"></div>
+ <input id="q" placeholder="Search name, phone, cheque no, bank...">
+ <div class="chips" id="chips"></div>
+ <div id="list"></div>
+</div>
+
+<dialog id="dlg">
+ <h3 id="dt" style="margin:0 0 4px">New Cheque</h3>
+ <datalist id="cust"></datalist>
+ <label id="l_party">Customer name</label><input id="f_party" list="cust" autocomplete="off">
+ <div class="g2"><div><label>Phone</label><input id="f_phone" type="tel"></div><div><label>Address</label><input id="f_address"></div></div>
+ <div class="g2"><div><label>Cheque number</label><input id="f_no"></div><div><label>Bank</label><input id="f_bank"></div></div>
+ <div class="g2"><div><label>Amount (Rs.)</label><input id="f_amount" type="number" min="0"></div><div><label id="l_recv">Received date</label><input id="f_recv" type="date"></div></div>
+ <label>Date on cheque</label><input id="f_date" type="date">
+ <label>Note</label><input id="f_note">
+ <div id="dup"></div>
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button id="cancel">Cancel</button><button class="p" id="save">Save</button></div>
+</dialog>
+
+<dialog id="rdlg">
+ <h3 style="margin:0">Mark as Returned</h3><div class="m" id="rwho"></div>
+ <label>Return date</label><input id="r_date" type="date">
+ <label>Reason</label>
+ <select id="r_reason"><option>Insufficient funds</option><option>Signature mismatch</option><option>Stale / date issue</option><option>Account closed</option><option>Payment stopped</option><option>Other</option></select>
+ <label>Note</label><input id="r_note">
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button id="rcancel">Cancel</button><button class="p" id="rsave">Mark Returned</button></div>
+</dialog>
+
+<dialog id="sdlg">
+ <h3 style="margin:0">Settings</h3>
+ <label>Company name (used in WhatsApp / SMS messages)</label><input id="s_co">
+ <label>My phone number (daily reminders come to this number)</label><input id="s_ph" type="tel" placeholder="07XXXXXXXX">
+ <label>Remind me before the cheque date</label>
+ <select id="s_rd"><option value="0">On the cheque date only</option><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option></select>
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button id="scancel">Close</button><button class="p" id="ssave">Save</button></div>
+</dialog>
+
+<dialog id="bdlg"><h3 style="margin:0 0 8px">Bank-wise report (pending + deposited)</h3><div id="btab"></div>
+ <div style="text-align:right;margin-top:12px"><button id="bclose">Close</button></div></dialog>
+
+<script type="module">
+/* ====== FIREBASE CONFIG: paste your own values here (Firebase console > Project settings > Your apps > Web) ====== */
+const firebaseConfig={apiKey:"AIzaSyBeRIViWgGWlvzrl07_bx2Gr6pOMm3lNnI",authDomain:"cheq-manager.firebaseapp.com",projectId:"cheq-manager",appId:"1:106597950871:web:8890d77027f54e593750d2"};
+/* ================================================================================================================ */
+const $=id=>document.getElementById(id);
+const LOCAL=firebaseConfig.apiKey.startsWith("PASTE");
+let data=[],cur='received',filter='due',editId=null,actId=null,store;
+
+if(LOCAL){
+ try{data=JSON.parse(localStorage.getItem('chq2')||'[]')}catch(e){}
+ store={upsert:async c=>{const i=data.findIndex(x=>x.id===c.id);i<0?data.push(c):data[i]=c;try{localStorage.setItem('chq2',JSON.stringify(data))}catch(e){}render()},saveSettings:async()=>{}};
+ $('mode').hidden=false;start();
+}else{
+ const V="10.12.2",B="https://www.gstatic.com/firebasejs/"+V+"/";
+ const {initializeApp}=await import(B+"firebase-app.js");
+ const A=await import(B+"firebase-auth.js");
+ const F=await import(B+"firebase-firestore.js");
+ const app=initializeApp(firebaseConfig),auth=A.getAuth(app);
+ const db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+ store={upsert:c=>F.setDoc(F.doc(db,'cheques',c.id),c),saveSettings:s=>F.setDoc(F.doc(db,'settings','main'),s)};
+ $('out').hidden=false;$('out').onclick=()=>A.signOut(auth);
+ $('lbtn').onclick=async()=>{try{await A.signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value)}catch(e){$('lerr').hidden=false;$('lerr').textContent='Login failed: wrong email or password'}};
+ let unsub=null;
+ A.onAuthStateChanged(auth,u=>{
+  if(u){$('login').hidden=true;$('app').hidden=false;
+   unsub=F.onSnapshot(F.collection(db,'cheques'),s=>{data=s.docs.map(d=>d.data());render()});start()}
+  else{if(unsub)unsub();$('app').hidden=true;$('login').hidden=false}
+ });
+}
+
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const today=()=>iso(new Date());
+const dd=s=>Math.round((new Date(s+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
+const money=n=>'Rs. '+Number(n||0).toLocaleString('en-LK');
+const fmt=s=>s?new Date(s+'T00:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'-';
+const co=()=>localStorage.getItem('co')||'Our Company';
+const T=c=>c.type||'received';
+const dep=()=>cur==='issued'?'Presented':'Deposited';
+const FILTERS=[['due','Due / Overdue'],['week','Next 7 days'],['pending','Pending'],['deposited','Deposited'],['returned','Returned'],['cleared','Cleared'],['all','All'],['trash','Removed']];
+const upsert=c=>{c.updated=Date.now();return store.upsert(c)};
+
+function matches(c){
+ if(T(c)!==cur)return false;
+ if(filter==='trash')return !!c.deleted;
+ if(c.deleted)return false;
+ const q=$('q').value.trim().toLowerCase();
+ if(q&&![c.party,c.phone,c.no,c.bank,c.address,c.note].join(' ').toLowerCase().includes(q))return false;
+ const d=c.date?dd(c.date):9999;
+ switch(filter){
+  case 'due':return c.status==='Pending'&&d<=0;
+  case 'week':return c.status==='Pending'&&d>=0&&d<=7;
+  case 'pending':return c.status==='Pending';
+  case 'deposited':return c.status==='Deposited';
+  case 'returned':return c.status==='Returned';
+  case 'cleared':return c.status==='Cleared';
+ }return true;
+}
+function msg(c){
+ const base=`Cheque no ${c.no} (${c.bank}) for ${money(c.amount)} dated ${fmt(c.date)}`;
+ const rcv=T(c)==='received';
+ if(c.status==='Returned')return rcv?`Dear ${c.party}, your ${base} was returned by the bank (${c.retReason}). Kindly settle the payment or give a replacement cheque at the earliest. Thank you. - ${co()}`
+  :`Dear ${c.party}, our ${base} was returned (${c.retReason}). We apologise and will settle the payment shortly. - ${co()}`;
+ return rcv?`Dear ${c.party}, this is a reminder that we will present your ${base}. Please make sure there is sufficient balance in your account. Thank you. - ${co()}`
+  :`Dear ${c.party}, our ${base} has been issued to you. You may present it on or after the cheque date. Thank you. - ${co()}`;
+}
+const phone=p=>{p=(p||'').replace(/\D/g,'');return p.startsWith('0')?'94'+p.slice(1):p};
+
+function render(){
+ if(!$('app')||$('app').hidden)return;
+ $('t_received').className=cur==='received'?'on':'';$('t_issued').className=cur==='issued'?'on':'';
+ const L=data.filter(c=>T(c)===cur&&!c.deleted),P=L.filter(c=>c.status==='Pending');
+ const sum=a=>a.reduce((s,c)=>s+Number(c.amount||0),0);
+ const due=P.filter(c=>dd(c.date)<=0),wk=P.filter(c=>{const d=dd(c.date);return d>0&&d<=7});
+ const dp=L.filter(c=>c.status==='Deposited'),rt=L.filter(c=>c.status==='Returned'&&!c.settled);
+ const rcv=cur==='received';
+ $('stats').innerHTML=
+  `<div class="st bad" data-f="due"><b>${due.length}</b><span>${rcv?'Deposit now / overdue':'Due now / overdue'}<br>${money(sum(due))}</span></div>`+
+  `<div class="st warn" data-f="week"><b>${wk.length}</b><span>Next 7 days<br>${money(sum(wk))}</span></div>`+
+  `<div class="st" data-f="pending"><b>${P.length}</b><span>Pending total<br>${money(sum(P))}</span></div>`+
+  `<div class="st" data-f="deposited"><b>${dp.length}</b><span>${dep()}, not cleared<br>${money(sum(dp))}</span></div>`+
+  `<div class="st bad" data-f="returned"><b>${rt.length}</b><span>Returned (unsettled)<br>${money(sum(rt))}</span></div>`;
+ const n3=P.filter(c=>dd(c.date)<=3);
+ $('alert').innerHTML=rcv?(due.length?`<div class="al">🔔 ${due.length} cheque(s) worth ${money(sum(due))} should be deposited in the bank now.</div>`:'')
+  :(n3.length?`<div class="al">🔔 Keep at least ${money(sum(n3))} in the bank – ${n3.length} of our cheques fall due within 3 days.</div>`:'');
+ $('chips').innerHTML=FILTERS.map(([k,l])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}">${l}</button>`).join('');
+ const rows=data.filter(matches).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
+ const rc={};data.filter(c=>T(c)===cur&&!c.deleted&&c.status==='Returned').forEach(c=>{const k=(c.party||'').toLowerCase();rc[k]=(rc[k]||0)+1});
+ $('list').innerHTML=rows.length?rows.map(c=>{
+  const d=c.date?dd(c.date):null;let cls='',db='';
+  if(c.status==='Pending'&&d!==null){
+   if(d<0){cls='over';db=`<span class="badge d-bad">${-d} days overdue</span>`}
+   else if(d===0){cls='today';db=`<span class="badge d-warn">Due TODAY</span>`}
+   else db=`<span class="badge ${d<=7?'d-warn':'d-ok'}">in ${d} days</span>`;
+  }
+  if(c.status==='Returned')cls='ret';
+  const n=rc[(c.party||'').toLowerCase()]||0;
+  const rw=rcv&&c.status!=='Returned'&&n?`<div class="wb">⚠ ${n} returned cheque(s) from this customer before</div>`:'';
+  const ri=c.status==='Returned'?`<div class="wb">Returned ${fmt(c.retDate)} – ${esc(c.retReason)}${c.retNote?' ('+esc(c.retNote)+')':''}</div>`:'';
+  const a=[];
+  if(c.deleted)a.push(['restore','Restore']);
+  else{
+   if(c.status==='Pending'){a.push(['dep',dep()]);a.push(['rtn','Returned ✗'])}
+   if(c.status==='Deposited'){a.push(['clr','Cleared ✓']);a.push(['rtn','Returned ✗'])}
+   if(c.status==='Returned'){a.push(['redep','Re-'+dep().toLowerCase()]);a.push(['settle',c.settled?'Unmark paid':'Mark paid'])}
+   if(c.status==='Cleared')a.push(['undo','Undo']);
+  }
+  const ph=phone(c.phone),m=encodeURIComponent(msg(c));
+  const rem=!c.deleted&&c.status!=='Cleared'&&ph?`<a href="https://wa.me/${ph}?text=${m}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp</button></a><a href="sms:+${ph}?&body=${m}"><button class="sm">SMS</button></a>`:'';
+  return `<div class="c ${cls}" data-id="${c.id}">
+  <div class="r1"><div><div class="nm" data-a="party">${esc(c.party)}</div>
+  <div class="m">${c.phone?`📞 <a href="tel:${esc(c.phone)}" style="color:var(--pri)">${esc(c.phone)}</a>`:''}${c.address?' · '+esc(c.address):''}</div></div>
+  <div class="amt">${money(c.amount)}</div></div>
+  <div class="m"><span class="badge b-${c.status}">${c.status==='Deposited'?dep():c.status}${c.settled?' · Paid':''}</span>${db}</div>
+  <div class="m">Cheque #${esc(c.no)} · ${esc(c.bank)} · Cheque date: <b>${fmt(c.date)}</b> · ${rcv?'Received':'Issued'}: ${fmt(c.recv)}</div>
+  ${c.note?`<div class="m">📝 ${esc(c.note)}</div>`:''}${ri}${rw}
+  <div class="acts">${a.map(([k,l])=>`<button class="sm" data-a="${k}">${l}</button>`).join('')}${rem}${c.deleted?'':'<button class="sm" data-a="edit">Edit</button><button class="sm" data-a="del">Remove</button>'}</div></div>`}).join('')
+  :'<div class="empty">No cheques here 👍</div>';
+ $('cust').innerHTML=[...new Set(data.filter(c=>T(c)===cur).map(c=>c.party).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
+}
+function start(){
+ if(LOCAL){$('app').hidden=false}
+ render();
+}
+function openForm(c){
+ editId=c?c.id:null;$('dt').textContent=(c?'Edit':'New')+(cur==='received'?' Received Cheque':' Issued Cheque');
+ $('l_party').textContent=cur==='received'?'Customer name':'Supplier / payee name';
+ $('l_recv').textContent=cur==='received'?'Received date':'Issued date';
+ const v=c||{party:'',phone:'',address:'',no:'',bank:'',amount:'',recv:today(),date:'',note:''};
+ ['party','phone','address','no','bank','amount','recv','date','note'].forEach(k=>$('f_'+k).value=v[k]||'');
+ $('dup').innerHTML='';$('dup').dataset.ok='';$('dlg').showModal();
+}
+$('f_party').addEventListener('change',()=>{
+ const n=$('f_party').value.trim().toLowerCase();
+ const p=[...data].reverse().find(c=>T(c)===cur&&(c.party||'').toLowerCase()===n);
+ if(p&&!editId){if(!$('f_phone').value)$('f_phone').value=p.phone||'';if(!$('f_address').value)$('f_address').value=p.address||''}
+});
+$('save').onclick=async()=>{
+ const o={};['party','phone','address','no','bank','amount','recv','date','note'].forEach(k=>o[k]=$('f_'+k).value.trim());
+ if(!o.party||!o.no||!o.date){$('dup').innerHTML='<div class="wb">Name, cheque number and cheque date are required.</div>';return}
+ const dup=data.find(c=>c.id!==editId&&!c.deleted&&c.no===o.no&&(c.bank||'').toLowerCase()===o.bank.toLowerCase());
+ if(dup&&!$('dup').dataset.ok){$('dup').innerHTML='<div class="wb">Same cheque number + bank already exists ('+esc(dup.party)+'). Press Save again to add anyway.</div>';$('dup').dataset.ok='1';return}
+ const c=editId?data.find(x=>x.id===editId):{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:cur,status:'Pending'};
+ Object.assign(c,o);$('dlg').close();await upsert(c);
+};
+$('cancel').onclick=()=>$('dlg').close();
+$('add').onclick=()=>openForm();
+$('q').oninput=render;
+$('t_received').onclick=()=>{cur='received';filter='due';render()};
+$('t_issued').onclick=()=>{cur='issued';filter='due';render()};
+document.addEventListener('click',async e=>{
+ const f=e.target.closest('[data-f]');if(f){filter=f.dataset.f;render();return}
+ const b=e.target.closest('[data-a]');if(!b)return;
+ const id=b.closest('.c').dataset.id,c=data.find(x=>x.id===id);actId=id;
+ switch(b.dataset.a){
+  case 'party':$('q').value=c.party;filter='all';render();scrollTo(0,0);return;
+  case 'dep':c.status='Deposited';c.depDate=today();break;
+  case 'clr':c.status='Cleared';c.clrDate=today();break;
+  case 'undo':case 'redep':c.status='Deposited';c.retDate=c.retReason=c.retNote='';break;
+  case 'settle':c.settled=!c.settled;break;
+  case 'restore':c.deleted=false;break;
+  case 'del':c.deleted=true;break;
+  case 'edit':openForm(c);return;
+  case 'rtn':$('rwho').textContent=c.party+' · #'+c.no+' · '+money(c.amount);$('r_date').value=today();$('r_note').value='';$('rdlg').showModal();return;
+  default:return;
+ }
+ await upsert(c);
+});
+$('rcancel').onclick=()=>$('rdlg').close();
+$('rsave').onclick=async()=>{const c=data.find(x=>x.id===actId);Object.assign(c,{status:'Returned',retDate:$('r_date').value,retReason:$('r_reason').value,retNote:$('r_note').value,settled:false});$('rdlg').close();filter='returned';await upsert(c)};
+$('set').onclick=()=>{let s={};try{s=JSON.parse(localStorage.getItem('st')||'{}')}catch(e){}
+ $('s_co').value=s.company||localStorage.getItem('co')||'';$('s_ph').value=s.ownerPhone||'';$('s_rd').value=String(s.remindDays==null?1:s.remindDays);$('sdlg').showModal()};
+$('scancel').onclick=()=>$('sdlg').close();
+$('ssave').onclick=async()=>{const s={company:$('s_co').value.trim(),ownerPhone:$('s_ph').value.trim(),remindDays:Number($('s_rd').value)};
+ localStorage.setItem('co',s.company);localStorage.setItem('st',JSON.stringify(s));$('sdlg').close();try{await store.saveSettings(s)}catch(e){}};
+$('rep').onclick=()=>{
+ const m={};data.filter(c=>T(c)===cur&&!c.deleted&&(c.status==='Pending'||c.status==='Deposited')).forEach(c=>{const k=(c.bank||'(no bank)').toUpperCase();m[k]=m[k]||{n:0,s:0};m[k].n++;m[k].s+=Number(c.amount||0)});
+ const r=Object.entries(m).sort((a,b)=>b[1].s-a[1].s);
+ $('btab').innerHTML=r.length?'<table><tr><th>Bank</th><th>Cheques</th><th>Amount</th></tr>'+r.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td>${money(v.s)}</td></tr>`).join('')+'</table>':'<div class="empty">Nothing pending</div>';
+ $('bdlg').showModal();
+};
+$('bclose').onclick=()=>$('bdlg').close();
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+$('bk').onclick=()=>dl('cheques-backup-'+today()+'.json',JSON.stringify(data),'application/json');
+$('csv').onclick=()=>{const h=['Type','Name','Phone','Address','Cheque No','Bank','Amount','Received/Issued','Cheque Date','Status','Return Date','Return Reason','Note'];
+ const q=v=>'"'+String(v||'').replace(/"/g,'""')+'"';
+ dl('cheques-'+today()+'.csv',[h.map(q).join(',')].concat(data.filter(c=>!c.deleted).map(c=>[T(c),c.party,c.phone,c.address,c.no,c.bank,c.amount,c.recv,c.date,c.status,c.retDate,c.retReason,c.note].map(q).join(','))).join('\n'),'text/csv')};
+</script>
+</body>
+</html>
