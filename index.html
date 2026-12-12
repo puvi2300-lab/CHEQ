@@ -77,6 +77,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;borde
  <div id="alert"></div>
  <div class="stats" id="stats"></div>
  <input id="q" placeholder="Search name, phone, cheque no, bank...">
+ <div class="chips" id="cochips"></div>
  <div class="chips" id="chips"></div>
  <div id="list"></div>
 </div>
@@ -84,6 +85,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;borde
 <dialog id="dlg">
  <h3 id="dt" style="margin:0 0 4px">New Cheque</h3>
  <datalist id="cust"></datalist>
+ <label>Company</label><select id="f_co"><option value="">-- select --</option><option>AXE</option><option>RED</option><option>SUPERIOR</option></select>
  <label id="l_party">Customer name</label><input id="f_party" list="cust" autocomplete="off">
  <div class="g2"><div><label>Phone</label><input id="f_phone" type="tel"></div><div><label>Address</label><input id="f_address"></div></div>
  <div class="g2"><div><label>Cheque number</label><input id="f_no"></div><div><label>Bank</label><input id="f_bank"></div></div>
@@ -121,7 +123,7 @@ const firebaseConfig={apiKey:"AIzaSyBeRIViWgGWlvzrl07_bx2Gr6pOMm3lNnI",authDomai
 /* ================================================================================================================ */
 const $=id=>document.getElementById(id);
 const LOCAL=firebaseConfig.apiKey.startsWith("PASTE");
-let data=[],cur='received',filter='due',editId=null,actId=null,store;
+let data=[],cur='received',filter='due',coF='all',editId=null,actId=null,store;
 
 if(LOCAL){
  try{data=JSON.parse(localStorage.getItem('chq2')||'[]')}catch(e){}
@@ -154,11 +156,13 @@ const fmt=s=>s?new Date(s+'T00:00:00').toLocaleDateString('en-GB',{day:'2-digit'
 const co=()=>localStorage.getItem('co')||'Our Company';
 const T=c=>c.type||'received';
 const dep=()=>cur==='issued'?'Presented':'Deposited';
+const COMP=['AXE','RED','SUPERIOR'];
 const FILTERS=[['due','Due / Overdue'],['week','Next 7 days'],['pending','Pending'],['deposited','Deposited'],['returned','Returned'],['cleared','Cleared'],['all','All'],['trash','Removed']];
 const upsert=c=>{c.updated=Date.now();return store.upsert(c)};
 
 function matches(c){
  if(T(c)!==cur)return false;
+ if(coF!=='all'&&c.co!==coF)return false;
  if(filter==='trash')return !!c.deleted;
  if(c.deleted)return false;
  const q=$('q').value.trim().toLowerCase();
@@ -200,6 +204,15 @@ function render(){
  const n3=P.filter(c=>dd(c.date)<=3);
  $('alert').innerHTML=rcv?(due.length?`<div class="al">🔔 ${due.length} cheque(s) worth ${money(sum(due))} should be deposited in the bank now.</div>`:'')
   :(n3.length?`<div class="al">🔔 Keep at least ${money(sum(n3))} in the bank – ${n3.length} of our cheques fall due within 3 days.</div>`:'');
+ const O=L.filter(c=>c.status==='Pending'||c.status==='Deposited');
+ $('cochips').innerHTML=[['all','All',O]].concat(COMP.map(k=>[k,k,O.filter(c=>c.co===k)])).map(([k,l,a])=>`<button class="chip ${coF===k?'on':''}" data-c="${k}">${l} · ${money(sum(a))}</button>`).join('');
+ {let ow='';try{ow=phone(JSON.parse(localStorage.getItem('st')||'{}').ownerPhone)}catch(e){}
+ const nd=P.map(c=>c.date).filter(x=>x&&dd(x)>=0).sort()[0];
+ const sl=P.filter(c=>c.date&&(nd?c.date<=nd:dd(c.date)<=0)).sort((a,b)=>a.date.localeCompare(b.date));
+ if(sl.length){const g={};sl.forEach(c=>{const k=c.co||'Other';(g[k]=g[k]||[]).push(c)});
+  const txt=(rcv?'DEPOSIT':'PAY')+' cheques - '+(nd?fmt(nd):'overdue')+'\n'+Object.entries(g).map(([k,a])=>k+': '+money(sum(a))+' ('+a.length+')\n'+a.slice(0,8).map(c=>'  '+c.party+' #'+c.no+' '+money(c.amount)).join('\n')).join('\n')+'\nTOTAL: '+money(sum(sl));
+  const m=encodeURIComponent(txt);
+  $('alert').insertAdjacentHTML('beforeend',ow?`<div class="note">📲 ${nd?fmt(nd):'Overdue'} cheques total <b>${money(sum(sl))}</b> – send to my phone: <a href="https://wa.me/${ow}?text=${m}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp</button></a> <a href="sms:+${ow}?&body=${m}"><button class="sm">SMS</button></a></div>`:`<div class="note">📲 Set your phone number in ⚙ Settings to get the ${nd?fmt(nd):'overdue'} cheque total on WhatsApp / SMS.</div>`)}}
  $('chips').innerHTML=FILTERS.map(([k,l])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}">${l}</button>`).join('');
  const rows=data.filter(matches).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
  const rc={};data.filter(c=>T(c)===cur&&!c.deleted&&c.status==='Returned').forEach(c=>{const k=(c.party||'').toLowerCase();rc[k]=(rc[k]||0)+1});
@@ -228,11 +241,12 @@ function render(){
   <div class="r1"><div><div class="nm" data-a="party">${esc(c.party)}</div>
   <div class="m">${c.phone?`📞 <a href="tel:${esc(c.phone)}" style="color:var(--pri)">${esc(c.phone)}</a>`:''}${c.address?' · '+esc(c.address):''}</div></div>
   <div class="amt">${money(c.amount)}</div></div>
-  <div class="m"><span class="badge b-${c.status}">${c.status==='Deposited'?dep():c.status}${c.settled?' · Paid':''}</span>${db}</div>
+  <div class="m">${c.co?`<span class="badge d-ok">${esc(c.co)}</span>`:''}<span class="badge b-${c.status}">${c.status==='Deposited'?dep():c.status}${c.settled?' · Paid':''}</span>${db}</div>
   <div class="m">Cheque #${esc(c.no)} · ${esc(c.bank)} · Cheque date: <b>${fmt(c.date)}</b> · ${rcv?'Received':'Issued'}: ${fmt(c.recv)}</div>
   ${c.note?`<div class="m">📝 ${esc(c.note)}</div>`:''}${ri}${rw}
   <div class="acts">${a.map(([k,l])=>`<button class="sm" data-a="${k}">${l}</button>`).join('')}${rem}${c.deleted?'':'<button class="sm" data-a="edit">Edit</button><button class="sm" data-a="del">Remove</button>'}</div></div>`}).join('')
   :'<div class="empty">No cheques here 👍</div>';
+ if(rows.length)$('list').insertAdjacentHTML('afterbegin',`<div class="m" style="margin-bottom:8px">Showing ${rows.length} cheque(s) · Total <b>${money(sum(rows))}</b></div>`);
  $('cust').innerHTML=[...new Set(data.filter(c=>T(c)===cur).map(c=>c.party).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
 }
 function start(){
@@ -244,7 +258,7 @@ function openForm(c){
  $('l_party').textContent=cur==='received'?'Customer name':'Supplier / payee name';
  $('l_recv').textContent=cur==='received'?'Received date':'Issued date';
  const v=c||{party:'',phone:'',address:'',no:'',bank:'',amount:'',recv:today(),date:'',note:''};
- ['party','phone','address','no','bank','amount','recv','date','note'].forEach(k=>$('f_'+k).value=v[k]||'');
+ ['co','party','phone','address','no','bank','amount','recv','date','note'].forEach(k=>$('f_'+k).value=v[k]||'');
  $('dup').innerHTML='';$('dup').dataset.ok='';$('dlg').showModal();
 }
 $('f_party').addEventListener('change',()=>{
@@ -253,8 +267,8 @@ $('f_party').addEventListener('change',()=>{
  if(p&&!editId){if(!$('f_phone').value)$('f_phone').value=p.phone||'';if(!$('f_address').value)$('f_address').value=p.address||''}
 });
 $('save').onclick=async()=>{
- const o={};['party','phone','address','no','bank','amount','recv','date','note'].forEach(k=>o[k]=$('f_'+k).value.trim());
- if(!o.party||!o.no||!o.date){$('dup').innerHTML='<div class="wb">Name, cheque number and cheque date are required.</div>';return}
+ const o={};['co','party','phone','address','no','bank','amount','recv','date','note'].forEach(k=>o[k]=$('f_'+k).value.trim());
+ if(!o.co||!o.party||!o.no||!o.date){$('dup').innerHTML='<div class="wb">Company, name, cheque number and cheque date are required.</div>';return}
  const dup=data.find(c=>c.id!==editId&&!c.deleted&&c.no===o.no&&(c.bank||'').toLowerCase()===o.bank.toLowerCase());
  if(dup&&!$('dup').dataset.ok){$('dup').innerHTML='<div class="wb">Same cheque number + bank already exists ('+esc(dup.party)+'). Press Save again to add anyway.</div>';$('dup').dataset.ok='1';return}
  const c=editId?data.find(x=>x.id===editId):{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:cur,status:'Pending'};
@@ -266,6 +280,7 @@ $('q').oninput=render;
 $('t_received').onclick=()=>{cur='received';filter='due';render()};
 $('t_issued').onclick=()=>{cur='issued';filter='due';render()};
 document.addEventListener('click',async e=>{
+ const cc=e.target.closest('[data-c]');if(cc){coF=cc.dataset.c;render();return}
  const f=e.target.closest('[data-f]');if(f){filter=f.dataset.f;render();return}
  const b=e.target.closest('[data-a]');if(!b)return;
  const id=b.closest('.c').dataset.id,c=data.find(x=>x.id===id);actId=id;
@@ -299,9 +314,9 @@ $('rep').onclick=()=>{
 $('bclose').onclick=()=>$('bdlg').close();
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 $('bk').onclick=()=>dl('cheques-backup-'+today()+'.json',JSON.stringify(data),'application/json');
-$('csv').onclick=()=>{const h=['Type','Name','Phone','Address','Cheque No','Bank','Amount','Received/Issued','Cheque Date','Status','Return Date','Return Reason','Note'];
+$('csv').onclick=()=>{const h=['Type','Company','Name','Phone','Address','Cheque No','Bank','Amount','Received/Issued','Cheque Date','Status','Return Date','Return Reason','Note'];
  const q=v=>'"'+String(v||'').replace(/"/g,'""')+'"';
- dl('cheques-'+today()+'.csv',[h.map(q).join(',')].concat(data.filter(c=>!c.deleted).map(c=>[T(c),c.party,c.phone,c.address,c.no,c.bank,c.amount,c.recv,c.date,c.status,c.retDate,c.retReason,c.note].map(q).join(','))).join('\n'),'text/csv')};
+ dl('cheques-'+today()+'.csv',[h.map(q).join(',')].concat(data.filter(c=>!c.deleted).map(c=>[T(c),c.co,c.party,c.phone,c.address,c.no,c.bank,c.amount,c.recv,c.date,c.status,c.retDate,c.retReason,c.note].map(q).join(','))).join('\n'),'text/csv')};
 </script>
 </body>
 </html>
