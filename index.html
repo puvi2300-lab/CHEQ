@@ -214,7 +214,8 @@ function render(){
   const m=encodeURIComponent(txt);
   $('alert').insertAdjacentHTML('beforeend',ow?`<div class="note">📲 ${nd?fmt(nd):'Overdue'} cheques total <b>${money(sum(sl))}</b> – send to my phone: <a href="https://wa.me/${ow}?text=${m}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp</button></a> <a href="sms:+${ow}?&body=${m}"><button class="sm">SMS</button></a></div>`:`<div class="note">📲 Set your phone number in ⚙ Settings to get the ${nd?fmt(nd):'overdue'} cheque total on WhatsApp / SMS.</div>`)}}
  $('chips').innerHTML=FILTERS.map(([k,l])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}">${l}</button>`).join('');
- const rows=data.filter(matches).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
+ const sk=c=>filter==='deposited'?(c.depDate||c.date||'9'):(c.date||'9');
+ const rows=data.filter(matches).sort((a,b)=>sk(a).localeCompare(sk(b)));
  const rc={};data.filter(c=>T(c)===cur&&!c.deleted&&c.status==='Returned').forEach(c=>{const k=(c.party||'').toLowerCase();rc[k]=(rc[k]||0)+1});
  $('list').innerHTML=rows.length?rows.map(c=>{
   const d=c.date?dd(c.date):null;let cls='',db='';
@@ -247,6 +248,11 @@ function render(){
   <div class="acts">${a.map(([k,l])=>`<button class="sm" data-a="${k}">${l}</button>`).join('')}${rem}${c.deleted?'':'<button class="sm" data-a="edit">Edit</button><button class="sm" data-a="del">Remove</button>'}</div></div>`}).join('')
   :'<div class="empty">No cheques here 👍</div>';
  if(rows.length)$('list').insertAdjacentHTML('afterbegin',`<div class="m" style="margin-bottom:8px">Showing ${rows.length} cheque(s) · Total <b>${money(sum(rows))}</b></div>`);
+ {let last=null;
+ document.querySelectorAll('#list .c').forEach(el=>{const c=data.find(x=>x.id===el.dataset.id);if(!c)return;const k=sk(c);
+  if(k!==last){last=k;const g=rows.filter(r=>sk(r)===k);
+   el.insertAdjacentHTML('beforebegin',`<div style="margin:14px 0 6px;font-weight:700">📅 ${filter==='deposited'?'Deposited on ':'Cheque date '}${fmt(k==='9'?'':k)} <span class="m">— ${g.length} cheque(s) · ${money(sum(g))}</span></div>`)}});}
+ {const q=$('q').value.trim();if(coF!=='all'||q)$('list').insertAdjacentHTML('afterbegin',`<div class="note">Filter is ON: ${coF!=='all'?esc(coF):''} ${q?'"'+esc(q)+'"':''} – some cheques may be hidden. <button class="sm" data-clear="1">Show all</button></div>`)}
  $('cust').innerHTML=[...new Set(data.filter(c=>T(c)===cur).map(c=>c.party).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
 }
 function start(){
@@ -280,6 +286,7 @@ $('q').oninput=render;
 $('t_received').onclick=()=>{cur='received';filter='due';render()};
 $('t_issued').onclick=()=>{cur='issued';filter='due';render()};
 document.addEventListener('click',async e=>{
+ if(e.target.closest('[data-clear]')){coF='all';$('q').value='';render();return}
  const cc=e.target.closest('[data-c]');if(cc){coF=cc.dataset.c;render();return}
  const f=e.target.closest('[data-f]');if(f){filter=f.dataset.f;render();return}
  const b=e.target.closest('[data-a]');if(!b)return;
