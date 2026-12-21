@@ -47,6 +47,7 @@ label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
 .wb{background:var(--badbg);color:var(--bad);border-radius:8px;padding:6px 9px;font-size:13px;margin-top:6px}
 .al{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-weight:600}
 .note{background:var(--blubg);color:var(--pri);border-radius:8px;padding:7px 10px;font-size:13px;margin-bottom:10px}
+mark{background:#ffe066;color:#000;border-radius:3px;padding:0 2px}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;border-bottom:1px solid var(--bd);text-align:left}
 </style>
 </head>
@@ -76,7 +77,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;borde
  <div class="tabs"><button id="t_received">⬇ Received (from customers)</button><button id="t_issued">⬆ Issued (we give)</button></div>
  <div id="alert"></div>
  <div class="stats" id="stats"></div>
- <input id="q" placeholder="Search name, phone, cheque no, bank...">
+ <input id="q" placeholder="Search name, phone, cheque no, bank, note...">
  <div class="chips" id="cochips"></div>
  <div class="chips" id="chips"></div>
  <div id="list"></div>
@@ -103,6 +104,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;borde
  <select id="r_reason"><option>Insufficient funds</option><option>Signature mismatch</option><option>Stale / date issue</option><option>Account closed</option><option>Payment stopped</option><option>Other</option></select>
  <label>Note</label><input id="r_note">
  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button id="rcancel">Cancel</button><button class="p" id="rsave">Mark Returned</button></div>
+</dialog>
+
+<dialog id="ndlg">
+ <h3 style="margin:0">Edit note</h3><div class="m" id="n_who"></div>
+ <label>Note</label><input id="n_txt" placeholder="e.g. Kumar bro cheque, Dec lot">
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button id="ncancel">Cancel</button><button class="p" id="nsave">Save note</button></div>
 </dialog>
 
 <dialog id="sdlg">
@@ -160,7 +167,11 @@ const COMP=['AXE','RED','SUPERIOR'];
 const FILTERS=[['due','Due / Overdue'],['week','Next 7 days'],['pending','Pending'],['deposited','Deposited'],['returned','Returned'],['cleared','Cleared'],['all','All'],['trash','Removed']];
 const upsert=c=>{c.updated=Date.now();return store.upsert(c)};
 
+const hit=(c,q)=>[c.party,c.phone,c.no,c.bank,c.address,c.note,c.co].join(' ').toLowerCase().includes(q);
+const hl=t=>{const q=$('q').value.trim();const e=esc(t);if(!q)return e;try{return e.replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>'<mark>'+m+'</mark>')}catch(x){return e}};
 function matches(c){
+ const q0=$('q').value.trim().toLowerCase();
+ if(q0){if(c.deleted)return filter==='trash'&&hit(c,q0);return filter!=='trash'&&hit(c,q0)}
  if(T(c)!==cur)return false;
  if(coF!=='all'&&c.co!==coF)return false;
  if(filter==='trash')return !!c.deleted;
@@ -242,17 +253,19 @@ function render(){
   <div class="r1"><div><div class="nm" data-a="party">${esc(c.party)}</div>
   <div class="m">${c.phone?`📞 <a href="tel:${esc(c.phone)}" style="color:var(--pri)">${esc(c.phone)}</a>`:''}${c.address?' · '+esc(c.address):''}</div></div>
   <div class="amt">${money(c.amount)}</div></div>
-  <div class="m">${c.co?`<span class="badge d-ok">${esc(c.co)}</span>`:''}<span class="badge b-${c.status}">${c.status==='Deposited'?dep():c.status}${c.settled?' · Paid':''}</span>${db}</div>
+  <div class="m">${$('q').value.trim()?`<span class="badge b-Deposited">${T(c)==='issued'?'Issued':'Received'}</span>`:''}${c.co?`<span class="badge d-ok">${esc(c.co)}</span>`:''}<span class="badge b-${c.status}">${c.status==='Deposited'?dep():c.status}${c.settled?' · Paid':''}</span>${db}</div>
   <div class="m">Cheque #${esc(c.no)} · ${esc(c.bank)} · Cheque date: <b>${fmt(c.date)}</b> · ${rcv?'Received':'Issued'}: ${fmt(c.recv)}</div>
-  ${c.note?`<div class="m">📝 ${esc(c.note)}</div>`:''}${ri}${rw}
-  <div class="acts">${a.map(([k,l])=>`<button class="sm" data-a="${k}">${l}</button>`).join('')}${rem}${c.deleted?'':'<button class="sm" data-a="edit">Edit</button><button class="sm" data-a="del">Remove</button>'}</div></div>`}).join('')
+  ${c.note?`<div class="m">📝 ${hl(c.note)}</div>`:''}${ri}${rw}
+  <div class="acts">${a.map(([k,l])=>`<button class="sm" data-a="${k}">${l}</button>`).join('')}${rem}${c.deleted?'':'<button class="sm" data-a="note">📝 Note</button><button class="sm" data-a="edit">Edit</button><button class="sm" data-a="del">Remove</button>'}</div></div>`}).join('')
   :'<div class="empty">No cheques here 👍</div>';
  if(rows.length)$('list').insertAdjacentHTML('afterbegin',`<div class="m" style="margin-bottom:8px">Showing ${rows.length} cheque(s) · Total <b>${money(sum(rows))}</b></div>`);
  {let last=null;
  document.querySelectorAll('#list .c').forEach(el=>{const c=data.find(x=>x.id===el.dataset.id);if(!c)return;const k=sk(c);
   if(k!==last){last=k;const g=rows.filter(r=>sk(r)===k);
    el.insertAdjacentHTML('beforebegin',`<div style="margin:14px 0 6px;font-weight:700">📅 ${filter==='deposited'?'Deposited on ':'Cheque date '}${fmt(k==='9'?'':k)} <span class="m">— ${g.length} cheque(s) · ${money(sum(g))}</span></div>`)}});}
- {const q=$('q').value.trim();if(coF!=='all'||q)$('list').insertAdjacentHTML('afterbegin',`<div class="note">Filter is ON: ${coF!=='all'?esc(coF):''} ${q?'"'+esc(q)+'"':''} – some cheques may be hidden. <button class="sm" data-clear="1">Show all</button></div>`)}
+ {const q=$('q').value.trim();
+ if(q)$('list').insertAdjacentHTML('afterbegin',`<div class="note">🔎 Results for "${esc(q)}" – from Received + Issued, all statuses. <button class="sm" data-clear="1">Clear search</button></div>`);
+ else if(coF!=='all')$('list').insertAdjacentHTML('afterbegin',`<div class="note">Company filter ON: ${esc(coF)} – other companies are hidden. <button class="sm" data-clear="1">Show all</button></div>`)}
  $('cust').innerHTML=[...new Set(data.filter(c=>T(c)===cur).map(c=>c.party).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
 }
 function start(){
@@ -299,6 +312,7 @@ document.addEventListener('click',async e=>{
   case 'settle':c.settled=!c.settled;break;
   case 'restore':c.deleted=false;break;
   case 'del':c.deleted=true;break;
+  case 'note':$('n_who').textContent=c.party+' · #'+c.no;$('n_txt').value=c.note||'';$('ndlg').showModal();return;
   case 'edit':openForm(c);return;
   case 'rtn':$('rwho').textContent=c.party+' · #'+c.no+' · '+money(c.amount);$('r_date').value=today();$('r_note').value='';$('rdlg').showModal();return;
   default:return;
@@ -306,6 +320,8 @@ document.addEventListener('click',async e=>{
  await upsert(c);
 });
 $('rcancel').onclick=()=>$('rdlg').close();
+$('ncancel').onclick=()=>$('ndlg').close();
+$('nsave').onclick=async()=>{const c=data.find(x=>x.id===actId);c.note=$('n_txt').value.trim();$('ndlg').close();await upsert(c)};
 $('rsave').onclick=async()=>{const c=data.find(x=>x.id===actId);Object.assign(c,{status:'Returned',retDate:$('r_date').value,retReason:$('r_reason').value,retNote:$('r_note').value,settled:false});$('rdlg').close();filter='returned';await upsert(c)};
 $('set').onclick=()=>{let s={};try{s=JSON.parse(localStorage.getItem('st')||'{}')}catch(e){}
  $('s_co').value=s.company||localStorage.getItem('co')||'';$('s_ph').value=s.ownerPhone||'';$('s_rd').value=String(s.remindDays==null?1:s.remindDays);$('sdlg').showModal()};
